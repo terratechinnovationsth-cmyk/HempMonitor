@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TerraTech | Hemp Tracking Dashboard</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <script type="text/javascript" src="https://www.gstatic.com/charts/loader.js"></script>
+    <style>
+        :root {
+            --bg-dark: #0b0e11; --card-bg: #161b22; --text-main: #e4e6eb; --border-color: #30363d;
+            --accent-blue: #58a6ff; --accent-orange: #ff9f43; --accent-green: #2ecc71; --accent-red: #ff4d4d;
+        }
+        body { background-color: var(--bg-dark); color: var(--text-main); font-family: 'Segoe UI', Tahoma, sans-serif; padding-bottom: 50px; overflow-x: hidden; }
+        .tech-card { background-color: var(--card-bg); border: 1px solid var(--border-color); border-radius: 12px; padding: 20px; margin-bottom: 20px; }
+        .card-title { font-size: 0.85rem; color: #8b949e; text-transform: uppercase; font-weight: bold; margin-bottom: 15px; border-bottom: 1px solid var(--border-color); padding-bottom: 8px; }
+        .data-val { font-size: 1.8rem; font-weight: 700; color: #ffffff; }
+        .data-sub { font-size: 0.75rem; color: #8b949e; }
+        .progress-stack { height: 12px; border-radius: 6px; background: #222; display: flex; overflow: hidden; margin-top: 10px; }
+        .status-dot { height: 10px; width: 10px; border-radius: 50%; display: inline-block; margin-right: 5px; }
+        .table-scroll-container { overflow-x: auto; padding-bottom: 15px; margin-top: 15px; }
+        .row-label { width: 50px; min-width: 50px; color: #8b949e; font-size: 0.75rem; font-weight: bold; text-align: center; writing-mode: vertical-rl; transform: rotate(180deg); background: #222; border-radius: 6px; display: flex; align-items: center; justify-content: center; }
+        .plant-thumbnail { width: 45px; height: 45px; flex-shrink: 0; background: #222; border-radius: 8px; border: 2px solid transparent; cursor: pointer; transition: transform 0.2s, box-shadow 0.2s; display: flex; align-items: center; justify-content: center; font-size: 0.65rem; color: #8b949e; font-weight: bold; }
+        .plant-thumbnail:hover { transform: scale(1.15); box-shadow: 0 0 10px rgba(255,255,255,0.1); color: #fff; }
+        .status-healthy { border-color: var(--accent-green); }
+        .status-sick { border-color: var(--accent-orange); }
+        .status-dead { border-color: var(--accent-red); }
+        .form-select-dark { background-color: #222; color: #fff; border: 1px solid var(--border-color); width: auto; font-size: 0.85rem; font-weight: bold; cursor: pointer; }
+        .modal-content { background-color: var(--card-bg); color: var(--text-main); border: 1px solid var(--border-color); border-radius: 16px; overflow: hidden; }
+        .modal-header { border-bottom: 1px solid var(--border-color); background: rgba(0,0,0,0.2); padding: 20px 25px; }
+        .profile-title { font-size: 1.5rem; font-weight: bold; margin: 0; color: #fff; display: flex; align-items: center; gap: 10px; }
+        .profile-badge { font-size: 0.75rem; padding: 5px 10px; border-radius: 20px; font-weight: bold; text-transform: uppercase; letter-spacing: 1px; }
+        .badge-healthy { background: rgba(46, 204, 113, 0.2); color: var(--accent-green); border: 1px solid var(--accent-green); }
+        .badge-sick { background: rgba(255, 159, 67, 0.2); color: var(--accent-orange); border: 1px solid var(--accent-orange); }
+        .badge-dead { background: rgba(255, 77, 77, 0.2); color: var(--accent-red); border: 1px solid var(--accent-red); }
+        .plant-photo-large { height: 100%; min-height: 250px; width: 100%; background: #111; border-radius: 12px; display: flex; align-items: center; justify-content: center; overflow: hidden; border: 1px solid var(--border-color); position: relative; }
+        .metric-card { background: #0b0e11; border: 1px solid var(--border-color); border-radius: 10px; padding: 15px; text-align: center; height: 100%; }
+        .metric-label { font-size: 0.7rem; color: #8b949e; text-transform: uppercase; font-weight: bold; margin-bottom: 5px; }
+        .metric-val { font-size: 1.4rem; color: #ffffff; font-weight: 700; }
+        .detail-row { border-bottom: 1px solid #30363d; padding: 12px 0; display: flex; justify-content: space-between; align-items: center; }
+        .detail-row:last-child { border-bottom: none; }
+        .detail-label { color: #8b949e; font-size: 0.85rem; font-weight: bold; }
+        .detail-val { color: #fff; font-size: 0.95rem; font-weight: bold; text-align: right; }
+        
+        /* สไตล์ตารางประวัติย้อนหลังใน Modal */
+        .table-dark-custom { width: 100%; text-align: left; border-collapse: collapse; color: #8b949e; min-width: 400px; }
+        .table-dark-custom th { border-bottom: 1px solid var(--border-color); padding: 8px; font-size: 0.75rem; color: #fff; text-transform: uppercase; position: sticky; top: 0; background: var(--card-bg); z-index: 1;}
+        .table-dark-custom td { border-bottom: 1px solid #222; padding: 8px; font-size: 0.8rem; vertical-align: middle;}
+        #modalHistoryTimeline::-webkit-scrollbar { width: 6px; height: 6px;}
+        #modalHistoryTimeline::-webkit-scrollbar-track { background: #111; border-radius: 4px; }
+        #modalHistoryTimeline::-webkit-scrollbar-thumb { background: #30363d; border-radius: 4px; }
+    </style>
+</head>
+<body>
+    <div class="container mt-4">
+        <h2 class="mb-4" style="font-size: 1.4rem; border-left: 4px solid var(--accent-green); padding-left: 10px;">
+            Industrial Hemp Production Tracker
+        </h2>
+
+        <div class="row">
+            <div class="col-md-3"><div class="tech-card text-center"><div class="card-title">Avg Height</div><div id="avg-height" class="data-val">--</div><div class="data-sub">Centimeters (cm)</div></div></div>
+            <div class="col-md-3"><div class="tech-card text-center"><div class="card-title">Avg Stem Dia.</div><div id="avg-stem" class="data-val">--</div><div class="data-sub">Millimeters (mm)</div></div></div>
+            <div class="col-md-3"><div class="tech-card text-center"><div class="card-title">Female Plants</div><div id="total-female" class="data-val">--</div><div class="data-sub">Potential Yield</div></div></div>
+            <div class="col-md-3"><div class="tech-card text-center"><div class="card-title">Last Sync</div><div id="last-sync" class="data-val" style="font-size: 1rem; color: var(--accent-blue);">--</div><div class="data-sub">System Clock</div></div></div>
+        </div>
+
+        <div class="row">
+            <div class="col-12">
+                <div class="tech-card">
+                    <div class="d-flex justify-content-between align-items-center mb-2" style="border-bottom: 1px solid var(--border-color); padding-bottom: 15px;">
+                        <div class="d-flex align-items-center gap-3">
+                            <span class="card-title mb-0" style="border: none; padding: 0;">Physical Layout Inspection</span>
+                            <select id="tableSelector" class="form-select form-select-sm form-select-dark" onchange="renderTable(this.value)">
+                                <option value="1">Zone 1 (001 - 070)</option>
+                                <option value="2">Zone 2 (071 - 140)</option>
+                                <option value="3">Zone 3 (141 - 210)</option>
+                            </select>
+                        </div>
+                        <div class="d-flex gap-2">
+                            <span class="btn btn-sm btn-outline-success" style="font-size: 0.75rem; pointer-events: none;">🟢 Good</span>
+                            <span class="btn btn-sm btn-outline-warning" style="font-size: 0.75rem; pointer-events: none;">🟡 Weak</span>
+                            <span class="btn btn-sm btn-outline-danger" style="font-size: 0.75rem; pointer-events: none;">🔴 Critical</span>
+                        </div>
+                    </div>
+                    <div id="dynamic-grid-container" class="table-scroll-container">
+                        <div class="text-center" style="color: #8b949e; padding: 30px;">Loading Hemp Database...</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row">
+            <div class="col-md-8">
+                <div class="tech-card">
+                    <div class="card-title">System Activity Log</div>
+                    <div id="activity-log" style="height: 150px; overflow-y: auto; color: #8b949e; font-family: monospace; font-size: 0.8rem; line-height: 1.6;">
+                        Connecting to Google Cloud...
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="tech-card" style="height: 100%;">
+                    <div class="card-title">Plant Health Index</div>
+                    <div class="progress-stack mb-3">
+                        <div id="bar-green" style="width: 0%; background: var(--accent-green);"></div>
+                        <div id="bar-orange" style="width: 0%; background: var(--accent-orange);"></div>
+                        <div id="bar-red" style="width: 0%; background: var(--accent-red);"></div>
+                    </div>
+                    <div class="d-flex justify-content-between data-sub mb-2"><span>Good: <span id="txt-green" class="text-white">--</span></span></div>
+                    <div class="d-flex justify-content-between data-sub mb-2"><span>Weak: <span id="txt-orange" class="text-white">--</span></span></div>
+                    <div class="d-flex justify-content-between data-sub mb-3"><span>Critical: <span id="txt-red" class="text-white">--</span></span></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="plantModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <div class="profile-title"><span id="modalPlantTitle">TR-HEMP-000</span> <span id="modalBadgeStatus" class="profile-badge">--</span></div>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row g-4">
+                        <div class="col-lg-5">
+                            <div class="plant-photo-large mb-3">
+                                <img id="modalPlantImg" src="" alt="Loading Photo..." style="width:100%; height:100%; object-fit: cover;" onerror="this.onerror=null; this.src='https://upload.wikimedia.org/wikipedia/commons/thumb/a/ac/No_image_available.svg/600px-No_image_available.svg.png';">
+                            </div>
+                            <div class="tech-card mb-0">
+                                <div class="detail-row"><span class="detail-label">Staff</span><span class="detail-val" id="modalStaff">--</span></div>
+                                <div class="detail-row"><span class="detail-label">Pest Report</span><span class="detail-val" id="modalPest">--</span></div>
+                                <div class="detail-row"><span class="detail-label">Device Used</span><span class="detail-val" id="modalDevice">--</span></div>
+                                <div class="detail-row" style="border:none;"><span class="detail-label">Last Inspection</span><span class="detail-val text-info" id="modalDate">--</span></div>
+                            </div>
+                        </div>
+                        <div class="col-lg-7">
+                            <h5 style="color: #fff; font-weight: bold; border-left: 3px solid var(--accent-green); padding-left: 10px; margin-bottom: 20px;">Latest Fiber & Growth Metrics</h5>
+                            
+                            <div class="row g-3 mb-4">
+                                <div class="col-md-4"><div class="metric-card"><div class="metric-label">Height (cm)</div><div class="metric-val" id="modalHeight">--</div></div></div>
+                                <div class="col-md-4"><div class="metric-card"><div class="metric-label">Stem Dia. (mm)</div><div class="metric-val" id="modalStem">--</div></div></div>
+                                <div class="col-md-4"><div class="metric-card" style="border-color: var(--accent-blue);"><div class="metric-label">Plant Sex</div><div class="metric-val" id="modalSex" style="font-size: 1.1rem;">--</div></div></div>
+                            </div>
+                            
+                            <div class="tech-card mb-3">
+                                <div class="card-title">Inspection Notes</div>
+                                <div id="modalNote" style="color: #8b949e; font-size: 0.85rem; padding-top:10px;">--</div>
+                            </div>
+                            
+                            <div class="tech-card mb-0" style="padding: 15px;">
+                                <div class="card-title mb-2">Lifecycle & Inspection History</div>
+                                <div id="modalHistoryTimeline" style="max-height: 250px; overflow-y: auto; overflow-x: auto;">
+                                    </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        google.charts.load('current', {'packages':['corechart']});
+        google.charts.setOnLoadCallback(fetchPlantDatabase);
+
+        let plantDB = {}; 
+        
+        // ⚠️ ID ของไฟล์เดิม แต่เราจะเปลี่ยนไปดึง sheet=Log_Hemp
+        const SHEET_ID = '1AjDWcZX5tWvjI3bm2ylYv3xixGz8eLRkv_2gmywaZHY'; 
+
+        function fetchPlantDatabase() {
+            // 🌟 สำคัญ: ดึงจากชีต Log_Hemp
+            const queryUrl = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?sheet=Log_Hemp&range=A:M`;
+            const query = new google.visualization.Query(queryUrl);
+            
+            query.send(res => {
+                if (res.isError()) {
+                    console.error('Error fetching data: ' + res.getMessage());
+                    document.getElementById('activity-log').innerHTML = `<span class="text-danger">Error: ${res.getMessage()}<br>Note: แผ่นงาน Log_Hemp อาจจะยังไม่ถูกสร้าง หากยังไม่เคยส่งข้อมูลเข้า</span>`;
+                    return;
+                }
+                const data = res.getDataTable();
+                const rows = data.getNumberOfRows();
+                const cols = data.getNumberOfColumns();
+                
+                let tHeight = 0, tStem = 0, fCount = 0;
+                let hStats = { green: 0, orange: 0, red: 0 };
+                let logHtml = "";
+
+                plantDB = {};
+
+                let safeGetStr = (r, c) => {
+                    if (cols > c) {
+                        let val = data.getFormattedValue(r, c);
+                        return val ? String(val) : "--";
+                    }
+                    return "--";
+                };
+
+                for (let i = 0; i < rows; i++) {
+                    let rawID = safeGetStr(i, 2); 
+                    if(rawID === "--" || rawID === "" || rawID.includes("Plant ID") || rawID.includes("รหัส")) continue;
+                    
+                    let pid = rawID.trim().toUpperCase(); 
+                    let health = safeGetStr(i, 6); 
+
+                    if (!plantDB[pid]) {
+                        plantDB[pid] = { history: [] }; 
+                    }
+
+                    // 🌟 แผนผัง Index ของ Log_Hemp 
+                    // 0:Date, 1:Staff, 2:ID, 3:Height, 4:Stem, 5:Sex, 6:Health, 7:Pest, 8:Note, 9:Img, 10:Device, 11:Location
+                    let record = {
+                        date: safeGetStr(i, 0),
+                        staff: safeGetStr(i, 1),
+                        height: parseFloat(safeGetStr(i, 3)) || 0,
+                        stem: parseFloat(safeGetStr(i, 4)) || 0,
+                        sex: safeGetStr(i, 5),
+                        health: health,
+                        pest: safeGetStr(i, 7),
+                        note: safeGetStr(i, 8),
+                        photo: safeGetStr(i, 9),
+                        device: safeGetStr(i, 10)
+                    };
+
+                    plantDB[pid].history.push(record);
+                    Object.assign(plantDB[pid], record);
+
+                    if(i >= rows - 5) {
+                        logHtml = `<div>> [${safeGetStr(i,0)}] ${pid} updated by ${safeGetStr(i,1)}</div>` + logHtml;
+                    }
+                }
+
+                let uniquePids = Object.keys(plantDB);
+                uniquePids.forEach(pid => {
+                    let d = plantDB[pid];
+                    tHeight += d.height; 
+                    tStem += d.stem;
+                    if(d.sex === "Female") fCount++; // นับเฉพาะต้นตัวเมีย
+
+                    if(d.health === "ดีมาก") hStats.green++;
+                    else if(d.health === "วิกฤต") hStats.red++;
+                    else hStats.orange++;
+                });
+
+                let totalPlants = uniquePids.length || 1;
+                if(uniquePids.length > 0) {
+                    document.getElementById('avg-height').innerText = (tHeight/totalPlants).toFixed(1);
+                    document.getElementById('avg-stem').innerText = (tStem/totalPlants).toFixed(1);
+                    document.getElementById('total-female').innerText = fCount;
+                }
+                
+                document.getElementById('last-sync').innerText = new Date().toLocaleTimeString();
+                document.getElementById('activity-log').innerHTML = logHtml || "No recent activity found.";
+
+                document.getElementById('bar-green').style.width = (hStats.green/totalPlants*100) + "%";
+                document.getElementById('bar-orange').style.width = (hStats.orange/totalPlants*100) + "%";
+                document.getElementById('bar-red').style.width = (hStats.red/totalPlants*100) + "%";
+                document.getElementById('txt-green').innerText = hStats.green;
+                document.getElementById('txt-orange').innerText = hStats.orange;
+                document.getElementById('txt-red').innerText = hStats.red;
+
+                renderTable(1);
+            });
+        }
+
+        function getDriveImageUrl(url) {
+            if (!url || url === "--" || url === "") return ""; 
+            let fileId = '';
+            const matchD = url.match(/\/file\/d\/([a-zA-Z0-9_-]+)/);
+            if (matchD && matchD[1]) {
+                fileId = matchD[1];
+            } else {
+                const matchId = url.match(/id=([a-zA-Z0-9_-]+)/);
+                if (matchId && matchId[1]) fileId = matchId[1];
+            }
+            if (fileId) {
+                return `https://drive.google.com/thumbnail?id=${fileId}&sz=w800`;
+            }
+            return url;
+        }
+
+        function changeMainImage(photoUrl) {
+            let modalImg = document.getElementById('modalPlantImg');
+            modalImg.src = "https://row.sc.gov/images/loading.gif";
+            setTimeout(() => {
+                let newSrc = getDriveImageUrl(photoUrl);
+                if (newSrc) {
+                    modalImg.src = newSrc;
+                } else {
+                    modalImg.src = "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ac/No_image_available.svg/600px-No_image_available.svg.png";
+                }
+            }, 200); 
+        }
+
+        function renderTable(tableNum) {
+            const container = document.getElementById('dynamic-grid-container');
+            let start = (parseInt(tableNum) - 1) * 70 + 1;
+            let html = `<div style="width: max-content;"><div class="d-flex mb-2" style="gap: 6px;"><div class="row-label">ROW 1</div>`;
+            for (let i = start; i < start + 35; i++) html += createPot(i);
+            html += `</div><div class="d-flex" style="gap: 6px;"><div class="row-label">ROW 2</div>`;
+            for (let i = start + 35; i < start + 70; i++) html += createPot(i);
+            container.innerHTML = html + `</div></div>`;
+        }
+
+        function createPot(num) {
+            // 🌟 เปลี่ยน Naming Convention เป็น TR-HEMP-
+            let pid = 'TR-HEMP-' + num.toString().padStart(3, '0');
+            let d = plantDB[pid];
+            let sClass = 'status-healthy';
+            if(d) {
+                if(d.health === "วิกฤต") sClass = 'status-dead';
+                else if(d.health !== "ดีมาก") sClass = 'status-sick';
+            }
+            return `<div class="plant-thumbnail ${sClass}" onclick="openProfile('${pid}')">${num.toString().padStart(3,'0')}</div>`;
+        }
+
+        function openProfile(pid) {
+            let d = plantDB[pid];
+            if(!d) return alert("❌ ไม่พบข้อมูล: " + pid);
+
+            document.getElementById('modalPlantTitle').innerText = pid;
+            document.getElementById('modalStaff').innerText = d.staff;
+            document.getElementById('modalPest').innerText = d.pest;
+            document.getElementById('modalDate').innerText = d.date;
+            
+            // 🌟 ดึงข้อมูลส่วนของกัญชง
+            document.getElementById('modalHeight').innerText = d.height;
+            document.getElementById('modalStem').innerText = d.stem;
+            document.getElementById('modalSex').innerText = d.sex;
+            
+            document.getElementById('modalDevice').innerText = d.device;
+            document.getElementById('modalNote').innerText = d.note || "-";
+            
+            let modalImg = document.getElementById('modalPlantImg');
+            modalImg.src = ""; 
+            let newSrc = getDriveImageUrl(d.photo);
+            if (newSrc) {
+                modalImg.src = newSrc;
+            } else {
+                modalImg.src = "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ac/No_image_available.svg/600px-No_image_available.svg.png";
+            }
+
+            let b = document.getElementById('modalBadgeStatus');
+            b.innerText = d.health;
+            b.className = 'profile-badge ' + (d.health==="ดีมาก"?"badge-healthy":d.health==="วิกฤต"?"badge-dead":"badge-sick");
+
+            // 🌟 ปรับตารางประวัติให้แสดง Ht (ความสูง), Dia (ลำต้น), Sex (เพศ)
+            let historyHtml = '<table class="table-dark-custom"><thead><tr><th>Date</th><th>Staff</th><th>Ht(cm)</th><th>Dia(mm)</th><th>Sex</th><th>Health</th><th>Note</th><th>Img</th></tr></thead><tbody>';
+            let reversedHistory = [...d.history].reverse(); 
+            
+            reversedHistory.forEach(record => {
+                let hColor = record.health === "ดีมาก" ? "var(--accent-green)" : (record.health === "วิกฤต" ? "var(--accent-red)" : "var(--accent-orange)");
+                
+                let picBtn = (record.photo && record.photo !== "--") 
+                    ? `<button class="btn btn-sm btn-outline-info py-0 px-2" style="font-size:0.65rem;" onclick="changeMainImage('${record.photo}')">Pic</button>` 
+                    : `-`;
+
+                historyHtml += `<tr>
+                    <td style="white-space:nowrap;">${record.date.split(" ")[0]}</td>
+                    <td>${record.staff}</td>
+                    <td>${record.height}</td>
+                    <td>${record.stem}</td>
+                    <td>${record.sex}</td>
+                    <td style="color: ${hColor}; font-weight: bold;">${record.health}</td>
+                    <td style="max-width: 80px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="${record.note || '-'}">${record.note || '-'}</td>
+                    <td>${picBtn}</td>
+                </tr>`;
+            });
+            historyHtml += '</tbody></table>';
+            document.getElementById('modalHistoryTimeline').innerHTML = historyHtml;
+
+            new bootstrap.Modal(document.getElementById('plantModal')).show();
+        }
+    </script>
+</body>
+</html>
